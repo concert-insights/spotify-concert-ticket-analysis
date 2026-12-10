@@ -1,0 +1,365 @@
+---
+title: "Spotify Music Trends and Concert Ticket Prices"
+author: "Samaira Singh, Julian Estrada, Sahana Senthilkumar, Ananya Singh"
+format:
+  dashboard:
+    theme: simplex
+    embed-resources: true
+    scrolling: true
+    code-fold: true
+execute:
+  echo: true
+---
+
+# Overview
+
+## Row {height="15%"}
+
+::: {.card title="Artists Analyzed"}
+**21 artists**
+:::
+
+::: {.card title="Music Genres"}
+**8 genres**
+:::
+
+::: {.card title="Average Median Ticket Price"}
+**\$114.86**
+:::
+
+## Row {height="50%"}
+
+::: {.card title="Introduction"}
+
+Music streaming has changed the way people discover and engage with music. Platforms like Spotify allow artists to reach audiences around the world, while streaming statistics provide a way to measure their popularity. However, listening to an artist online is different from attending a live concert. Concert ticket prices can vary considerably depending on the artist, music genre, venue, and demand.
+
+Live music provides opportunities for fans to connect with their favorite artists and form a sense of community with others who share similar interests. However, ticket affordability can influence who is able to participate in these experiences. Understanding the relationship between artist popularity and concert ticket prices can help us better understand accessibility within the live music industry.
+
+According to a [2018 report by the U.S. Government Accountability Office](https://www.gao.gov/products/gao-18-347), ticket resale practices and additional fees can make attending live events more expensive for consumers. These challenges highlight the importance of understanding concert ticket pricing and the factors associated with affordability.
+
+By combining Spotify streaming data with concert ticket pricing data, our project explores whether more popular artists tend to have higher ticket prices, how prices vary among individual artists, and whether certain music genres tend to be more expensive than others.
+
+:::
+
+::: {.card title="Research Questions"}
+
+1.  **What is the relationship between an artist's total Spotify streams and their median concert ticket price?**
+
+2.  **How do median concert ticket prices vary among artists in our merged dataset?**
+
+3.  **How do concert ticket prices differ across music genres?**
+
+These questions help us explore whether streaming popularity and music genre are associated with concert ticket prices while also examining differences in affordability across individual artists.
+
+:::
+
+## Row {height="35%"}
+
+::: {.card title="Ethical Considerations and Limitations"}
+
+Concert ticket prices can change depending on location, venue, date, seating, and demand. Our datasets do not include every artist or concert, meaning our results may not represent the entire music industry. Spotify streams also do not directly measure how many people would attend an artist's concert.
+
+Although both datasets contain publicly available artist-level information, it is important to avoid drawing misleading conclusions about artists or their audiences. Higher ticket prices do not necessarily indicate that an artist is more talented or that their concerts provide a better experience. Our analysis identifies patterns and relationships but cannot establish that streaming popularity or music genre directly causes higher ticket prices.
+
+:::
+
+# Data Context
+
+## Row {height="55%"}
+
+### Spotify Artist Dataset
+
+Our first dataset, Spotify Music Artist Streaming Analytics, contains 500 records and 14 variables describing music artists and their streaming performance on Spotify. It was published on Kaggle by Srimathy Sivanessan. The dataset includes artist names, primary music genres, countries of origin, debut years, and various streaming statistics.
+
+For our analysis, we primarily use artist names, total Spotify streams, and primary music genres. Total streams are originally measured in millions, which we convert into billions to make the visualization easier to interpret. Artist names allow us to connect the Spotify dataset with our concert ticket dataset.
+
+Although this dataset provides a useful way to compare artists' streaming popularity, it does not include every artist or necessarily represent all listening activity on Spotify.
+
+We could not verify the original collection method or the exact time period represented by the streaming statistics. This limits our ability to determine how accurately the dataset reflects current artist popularity.
+
+[Original Spotify Dataset](https://www.kaggle.com/datasets/srisyra02/spotify-music-artist-streaming-analytics)
+
+### Concert Ticket Dataset
+
+Our second dataset, concerts.csv, was obtained from TixInfo's concert ticket price index. It contains 131 records and 10 variables describing artists and their concert ticket prices. The dataset includes information such as artist names, upcoming concert dates, cities, and ticket prices.
+
+TixInfo collects the lowest available ticket prices, including fees, from its partner ticket marketplaces twice a day. The variable `median_all_in_usd` represents the median of these entry prices across an artist's upcoming concert dates. We use artist names to connect concert ticket information with Spotify streaming statistics.
+
+This dataset provides a way to compare advertised concert ticket prices across artists. However, it represents a snapshot of available ticket prices rather than historical prices or the actual amount every concert attendee paid. It may not represent every concert, venue, or available ticket.
+
+Our dataset was obtained during Autumn 2026, although the exact date of the downloaded snapshot was not recorded.
+
+[Original Concert Ticket Dataset](https://tixinfo.com/price-index/concerts)
+
+## Row {height="45%"}
+
+### Combining the Datasets
+
+To analyze both datasets together, we standardized artist names by converting them to lowercase and removing extra spaces. We then used `inner_join()` to connect artists who appeared in both datasets.
+
+The resulting dataset contains 21 matching artists. This allows us to compare Spotify streaming information with concert ticket prices for the same artists. However, artists who appeared in only one dataset were excluded, which limits the size and representativeness of our sample.
+
+### Data Preparation
+
+```{r}
+library(dplyr)
+library(ggplot2)
+library(plotly)
+library(ggpubr)
+
+spotify_df <- read.csv("Spotify Streaming Performance Dataset.csv")
+concerts_df <- read.csv("concerts.csv")
+
+spotify_clean <- spotify_df |>
+  mutate(
+    artist_key = tolower(trimws(Artist.Name)),
+    total_streams_in_billions = Total.Streams..in.millions. / 1000
+  )
+
+concerts_clean <- concerts_df |>
+  mutate(artist_key = tolower(trimws(artist)))
+
+combined_df <- inner_join(
+  spotify_clean,
+  concerts_clean,
+  by = "artist_key"
+)
+```
+
+# Streaming Popularity
+
+## Row {height="65%"}
+
+### Spotify Streams vs. Concert Ticket Prices
+
+**Research Question 1: What is the relationship between an artist's total Spotify streams and their median concert ticket price?**
+
+This scatterplot helps answer our question by showing whether there is a relationship between an artist's total Spotify streams and their median concert ticket price. Each point represents an artist, with different colors corresponding to their genre. By hovering over each point, viewers can see information about a specific artist, including their median ticket price, total streams, and genre. The trend line makes it easier to identify the overall relationship between the two variables.
+
+```{r}
+#| warning: false
+
+plot <- ggplot(combined_df, aes(
+  x = total_streams_in_billions,
+  y = median_all_in_usd
+)) +
+  geom_point(aes(
+    color = Primary.Genre,
+    text = paste0(
+      "Artist: ", Artist.Name,
+      "<br>Genre: ", Primary.Genre,
+      "<br>Streams: ", round(total_streams_in_billions, digits = 1), " billion",
+      "<br>Median Ticket Price: $", median_all_in_usd
+    )
+  )) +
+  geom_smooth(
+    method = "lm",
+    se = FALSE,
+    color = "black",
+    linewidth = 0.3
+  ) +
+  stat_cor(
+    method = "pearson",
+    aes(label = after_stat(r.label)),
+    label.x = 15,
+    label.y = 375,
+    output.type = "text"
+  ) +
+  labs(
+    title = "Spotify Streams vs. Concert Ticket Prices",
+    x = "Total Spotify Streams (Billions)",
+    y = "Median Concert Ticket Price (USD)",
+    color = "Genre"
+  )
+
+ggplotly(plot, tooltip = "text", height = 500)
+```
+
+## Row {height="35%"}
+
+### Key Findings
+
+The Pearson correlation coefficient (r) measures the strength and direction of the linear relationship between Spotify streams and median concert ticket prices. With a correlation coefficient of approximately 0.4, the two variables demonstrate a moderate positive relationship. This suggests that artists with more Spotify streams tend to have higher median concert ticket prices, although streaming popularity alone does not explain all differences in ticket prices.
+
+### Exploring the Visualization
+
+The interactive visualization allows viewers to hover over individual artists to explore their streaming performance and ticket prices. Viewers can also click on genre names in the legend to show or hide specific genres, making it easier to explore patterns within the dataset.
+
+# Ticket Prices by Artist
+
+## Row {height="60%"}
+
+### Median Concert Ticket Price by Artist
+
+This visualization addresses our second research question by comparing median concert ticket prices across all artists in our merged dataset. We chose a horizontal bar chart because it allows us to display each artist individually and easily compare their ticket prices. The artists are ordered by their median ticket prices, making it easier to identify which artists have the highest and lowest prices.
+
+```{r}
+artist_plot <- ggplot(combined_df, aes(
+  x = median_all_in_usd,
+  y = reorder(Artist.Name, median_all_in_usd)
+)) +
+  geom_col(fill = "steelblue") +
+  labs(
+    title = "Median Concert Ticket Price by Artist",
+    x = "Median Concert Ticket Price (USD)",
+    y = "Artist"
+  ) +
+  theme_minimal()
+
+ggplotly(artist_plot, height = 650)
+```
+
+## Row {height="40%"}
+
+### Ticket Price Summary
+
+To better understand the variation in concert ticket prices, we calculated the highest, lowest, and average median ticket prices across the artists in our merged dataset. These statistics help us understand the overall price range and compare individual artists to the average.
+
+```{r}
+combined_df |>
+  summarize(
+    highest_price = max(median_all_in_usd),
+    lowest_price = min(median_all_in_usd),
+    average_price = mean(median_all_in_usd)
+  )
+```
+
+We also filtered the dataset to identify how many artists had median ticket prices below \$100. We chose \$100 as a comparison point to better understand how ticket prices are distributed across the artists in our sample.
+
+```{r}
+combined_df |>
+  filter(median_all_in_usd < 100) |>
+  summarize(artist_count = n())
+```
+
+### Key Findings
+
+Median concert ticket prices vary considerably among the 21 artists in our merged dataset. Olivia Rodrigo has the highest median ticket price at \$391, while Three Days Grace has the lowest at \$39, a difference of \$352. The average of the artists' median ticket prices is \$114.86. However, 14 out of 21 artists, or approximately 67%, have median ticket prices below \$100. This suggests that a few artists with particularly high ticket prices raise the overall average. Factors such as demand, venue size, and ticket availability may contribute to these differences, but our dataset does not establish their causes.
+
+# Ticket Prices by Genre
+
+## Row {height="60%"}
+
+### Concert Ticket Prices Across Music Genres
+
+**Research Question 3: How do concert ticket prices differ across music genres?**
+
+This visualization explores how median concert ticket prices differ across music genres. The boxplot allows us to compare the distribution of artists' median ticket prices within each genre, including the median, interquartile range, and potential outliers. By comparing the boxes, we can identify which genres generally have higher or lower concert ticket prices and whether certain genres have more variation in their ticket prices. Using different colors for each genre also makes it easier to distinguish between categories and compare their distributions.
+
+```{r}
+genre_plot <- ggplot(combined_df, aes(
+  x = Primary.Genre,
+  y = median_all_in_usd,
+  fill = Primary.Genre
+)) +
+  geom_boxplot() +
+  labs(
+    title = "Concert Ticket Prices Across Music Genres",
+    x = "Music Genre",
+    y = "Median Concert Ticket Price (USD)",
+    fill = "Music Genre"
+  ) +
+  theme_minimal()
+
+ggplotly(genre_plot, height = 500)
+```
+
+## Row {height="40%"}
+
+### Genre Summary
+
+To better understand how ticket prices vary across music genres, we calculated the median price, interquartile range (IQR), and number of artists within each genre. Grouping the data by genre allows us to compare typical ticket prices and their variation across different categories. We also arranged the results in descending order of median price to make comparisons easier.
+
+```{r}
+genre_summary <- combined_df |>
+  group_by(Primary.Genre) |>
+  summarize(
+    median_price = median(median_all_in_usd, na.rm = TRUE),
+    price_variation = IQR(median_all_in_usd, na.rm = TRUE),
+    number_of_artists = n()
+  ) |>
+  arrange(desc(median_price))
+
+genre_summary
+```
+
+### Key Findings
+
+Concert ticket prices vary across the eight music genres represented in our merged dataset. EDM has the highest median ticket price at \$176.25, followed by R&B at \$153.75. Pop has the lowest median ticket price at \$63.50, followed by rock at \$67.50. EDM also has the largest interquartile range at \$115.25, indicating considerable variation in ticket prices among the sampled artists.
+
+However, several genres contain only one or two artists. For example, alternative and soundtrack each contain only one artist, which explains their interquartile ranges of zero. Although our results suggest differences in ticket prices across genres, the small and uneven sample sizes prevent us from generalizing these findings to the entire music industry.
+
+
+# Conclusion
+
+## Row
+
+### Summary of Findings
+
+Our analysis revealed three main findings. **First,** we found a moderate positive correlation (r ≈ 0.4) between total Spotify streams and median concert ticket prices. This suggests that artists with more Spotify streams tend to have higher concert ticket prices, although streaming popularity does not fully explain differences in ticket prices. **Second,** concert ticket prices varied considerably across individual artists. Olivia Rodrigo had the highest median ticket price at \$391, while Three Days Grace had the lowest at \$39. Additionally, 14 out of 21 artists (approximately 67%) had median ticket prices below \$100. **Third,** ticket prices differed across music genres. EDM had the highest median ticket price at \$176.25, followed by R&B at \$153.75. Pop had the lowest median at \$63.50. EDM and R&B also had the greatest price variation, with IQRs of \$115.25 and \$97.75, respectively.
+
+### Limitations and Future Directions
+
+Our findings may not accurately represent the entire music industry because our merged dataset included only 21 artists due to the inner join. This small sample may overrepresent certain artists or genres. Additionally, some genres, such as Alternative and Soundtrack, included only one artist, making it difficult to draw meaningful conclusions about those genres. Our results may underestimate the prices that concertgoers actually pay because the ticket dataset measures the lowest available ticket prices across concert dates rather than all available seats. However, we cannot determine the overall direction of sampling bias without a more representative dataset.
+
+Future research could include a larger and more diverse sample of artists across more genres to make the comparisons more representative. It could also examine additional factors that may influence concert ticket prices, such as venue size, location, concert demand, seating, and ticket availability. Collecting ticket prices over time could also help identify changes in concert affordability. This would help us better understand what contributes to differences in concert ticket prices beyond Spotify streams and music genre.
+
+# Group Information
+
+## Row
+
+### About Our Project
+
+We are a group of Informatics students at the University of Washington completing this project for INFO 201: Technical Foundations of Informatics. Our shared interest in music and live entertainment motivated us to explore the relationship between Spotify streaming popularity, music genres, and concert ticket affordability.
+
+### Meet the Team
+
+**Samaira Singh** — Informatics, University of Washington\
+Email: ssingh08\@uw.edu
+
+Samaira is interested in exploring how music streaming popularity relates to concert ticket prices and the experiences of concertgoers. She is interested in pursuing a career in product management or product design.
+
+**Julian Estrada** — Informatics, University of Washington\
+Email: juliane3\@uw.edu
+
+Julian is interested in exploring the relationship between ticket prices and artist popularity and how it influences Gen Z. He is interested in studying how human-centered design can help us better understand people's experiences and develop solutions.
+
+**Sahana Senthilkumar** — Informatics, University of Washington\
+Email: sahank2\@uw.edu
+
+Sahana is interested in exploring concert ticket pricing trends because of her interest in attending concerts. Within Informatics, she is interested in pursuing the data science pathway.
+
+**Ananya Singh** — Informatics, University of Washington\
+Email: ananyas7\@uw.edu
+
+Ananya is interested in exploring the relationship between music popularity and the affordability of live music experiences. Within Informatics, she is interested in data science and exploring product management.
+
+### Coding Notes
+
+**Trend Line — `geom_smooth()`**
+
+The trend line helps demonstrate the overall relationship between Spotify streams and median concert ticket prices. A basic scatterplot alone does not display the overall linear trend as clearly.
+
+We learned to use `geom_smooth()` with `method = "lm"` through examples provided by the R Graph Gallery.
+
+[Resource: R Graph Gallery](https://r-graph-gallery.com/362-scatter-plot-with-trend-line-and-labels.html)
+
+**Correlation Coefficient — `stat_cor()`**
+
+The Pearson correlation coefficient measures the strength and direction of the linear relationship between Spotify streams and median concert ticket prices. It provides a numerical measure of the relationship that complements the scatterplot and trend line.
+
+We learned to use `stat_cor()` from the `ggpubr` documentation, including how to display the Pearson correlation coefficient without the p-value and adjust its position on the graph.
+
+[Resource: ggpubr Documentation](https://rpkgs.datanovia.com/ggpubr/reference/stat_cor.html)
+
+**Sorting Summary Statistics — `arrange()` and `desc()`**
+
+We used `arrange()` with `desc()` to organize music genres in descending order of their median concert ticket prices. This makes it easier to compare genres and identify those with the highest and lowest median prices.
+
+We reviewed tidyverse documentation and examples to understand how to arrange data in ascending and descending order.
+
+[Resource: Introduction to R](https://ivanek.github.io/introductionToR/04-tidyverse-2_html.html#order-data-sets-with-arrange)
+
+**Interquartile Range — `IQR()`**
+
+We used `IQR()` to measure the spread of the middle 50% of artists' median ticket prices within each genre. Calculating only the median would not allow us to compare the variation in prices across genres.
